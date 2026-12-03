@@ -1636,3 +1636,141 @@ body.testing .sidebar { display: none; }
 .site-foot a:hover { color: var(--purple-ink); }
 .acct-legal { font-size: 12px; line-height: 1.5; color: var(--slate-5); text-align: center; }
 .acct-legal a { text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+
+/* ---- Questions with pictures in them (rich.js) ---- */
+.rich p { margin: 0 0 .65em; white-space: normal; }
+.rich > :last-child { margin-bottom: 0; }
+.rich .center { text-align: center; }
+.rich .display { margin: .55em 0; }
+.rich ul { margin: .4em 0 .65em 1.2em; padding: 0; }
+.rich .quote .qline { display: block; }
+.rich u { text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.rich figure { margin: .7em 0; text-align: center; }
+.rich img.eq, .rich img.figimg { display: inline-block; height: auto; max-width: 100%; user-select: none; }
+.rich img.figimg { display: block; margin: 0 auto; }
+.rich table.rtab { border-collapse: collapse; margin: .7em 0; font-size: .9em; }
+.rich .rtab th, .rich .rtab td { border: 1px solid var(--line, rgba(128,128,128,.35)); padding: 4px 9px; text-align: left; }
+.rich .rtab caption { font-weight: 600; margin-bottom: 4px; }
+.mchoice .val.rich p { margin: 0; }
+#reveal-ex.rich { display: block; }
+/* the source pictures are dark ink on white: flip them in dark mode and let the panel show through */
+.rich img { mix-blend-mode: multiply; }
+:root[data-theme="dark"] .rich img { filter: invert(1) hue-rotate(180deg) brightness(.93); mix-blend-mode: screen; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .rich img { filter: invert(1) hue-rotate(180deg) brightness(.93); mix-blend-mode: screen; }
+}
+
+/* ============ The question screen in the look of the SAT practice page ============
+   Same palette, serif question text, bordered choice buttons and buttons as the SAT
+   page on ayaanrustagi.vercel.app/sat. Only #v-match is changed. */
+#v-match {
+  --sat-bg: #ffffff; --sat-panel: #f6f6f6; --sat-panel-2: #ececec; --sat-line: #e4e4e4; --sat-line-2: #bdbdbd;
+  --sat-ink: #171717; --sat-soft: #6b6b6b; --sat-accent: #324dc7; --sat-accent-soft: rgba(50, 77, 199, .08);
+  --sat-green: #0b7a3b; --sat-green-soft: rgba(11, 122, 59, .08); --sat-red: #c02a2a; --sat-red-soft: rgba(192, 42, 42, .08);
+  --sat-mark: #ffe27a; --sat-primary: #171717; --sat-primary-ink: #ffffff; --sat-on-green: #ffffff; --sat-on-red: #ffffff;
+  --sat-serif: "Noto Serif", Georgia, "Times New Roman", serif;
+  --sat-head: "DM Sans", Inter, system-ui, sans-serif;
+  --sat-ease: cubic-bezier(.4, 0, .2, 1);
+}
+:root[data-theme="dark"] #v-match {
+  --sat-bg: #0a0a0a; --sat-panel: #141414; --sat-panel-2: #1d1d1d; --sat-line: #242424; --sat-line-2: #3a3a3a;
+  --sat-ink: #ededed; --sat-soft: #9a9a9a; --sat-accent: #6d8cff; --sat-accent-soft: rgba(109, 140, 255, .12);
+  --sat-green: #4ade80; --sat-green-soft: rgba(74, 222, 128, .12); --sat-red: #f87171; --sat-red-soft: rgba(248, 113, 113, .12);
+  --sat-mark: rgba(250, 204, 21, .34); --sat-primary: #ededed; --sat-primary-ink: #0a0a0a; --sat-on-green: #06210f; --sat-on-red: #2b0606;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) #v-match {
+    --sat-bg: #0a0a0a; --sat-panel: #141414; --sat-panel-2: #1d1d1d; --sat-line: #242424; --sat-line-2: #3a3a3a;
+    --sat-ink: #ededed; --sat-soft: #9a9a9a; --sat-accent: #6d8cff; --sat-accent-soft: rgba(109, 140, 255, .12);
+    --sat-green: #4ade80; --sat-green-soft: rgba(74, 222, 128, .12); --sat-red: #f87171; --sat-red-soft: rgba(248, 113, 113, .12);
+    --sat-mark: rgba(250, 204, 21, .34); --sat-primary: #ededed; --sat-primary-ink: #0a0a0a; --sat-on-green: #06210f; --sat-on-red: #2b0606;
+  }
+}
+#v-match { background: var(--sat-bg); color: var(--sat-ink); }
+#v-match button { transition: background-color .15s var(--sat-ease), border-color .15s var(--sat-ease), color .15s var(--sat-ease), opacity .15s var(--sat-ease), transform .15s var(--sat-ease); }
+
+/* bars */
+#v-match .tb-head { background: var(--sat-bg); border-bottom: 1px solid var(--sat-line); min-height: 76px; padding: 8px 24px; }
+#v-match .tb-kicker { color: var(--sat-soft); }
+#v-match .tb-title { font-family: var(--sat-head); font-size: 17px; color: var(--sat-ink); }
+#v-match .match-timer, #v-match .tb-untimed { color: var(--sat-ink); font-family: var(--sat-head); }
+#v-match .tb-hide { color: var(--sat-soft); border-color: var(--sat-line); }
+#v-match .tb-tool { color: var(--sat-soft); border: 1px solid transparent; border-radius: 12px; }
+#v-match .tb-tool:hover { color: var(--sat-ink); background: var(--sat-panel); }
+#v-match .tb-tool.on, #v-match .tb-tool[aria-pressed="true"] { color: var(--sat-ink); background: var(--sat-panel-2); border-color: var(--sat-line-2); }
+#v-match .tb-rule { height: 2px; background: var(--sat-line); }
+#v-match .tb-rule-fill { background: var(--sat-accent); }
+#v-match .hth { border-bottom: 1px solid var(--sat-line); }
+#v-match .tb-foot { background: var(--sat-bg); border-top: 1px solid var(--sat-line); }
+#v-match .tb-name { color: var(--sat-ink); }
+#v-match .tb-score { color: var(--sat-soft); }
+#v-match .tb-qpill { background: var(--sat-panel); color: var(--sat-ink); border: 1px solid var(--sat-line); border-radius: 12px; font-weight: 500; }
+#v-match .tb-qpill:hover { background: var(--sat-panel-2); border-color: var(--sat-line-2); }
+#v-match .tb-btn { background: var(--sat-primary); color: var(--sat-primary-ink); border: 1px solid var(--sat-primary); border-radius: 12px; font-weight: 600; }
+#v-match .tb-btn:hover:not(:disabled) { opacity: .88; }
+#v-match .tb-btn:active:not(:disabled) { transform: scale(.97); }
+#v-match .tb-btn:disabled { opacity: .35; }
+#v-match .auto-note { color: var(--sat-soft); }
+#v-match .tb-pop { background: var(--sat-panel); border: 1px solid var(--sat-line); box-shadow: 0 12px 32px rgba(0, 0, 0, .35); }
+
+/* panes */
+#v-match .tb-body.split .tb-divider { width: 1px; background: var(--sat-line); }
+
+/* question bar */
+#v-match .q-bar { display: flex; align-items: center; gap: 14px; background: var(--sat-panel); border: 0; border-radius: 12px; padding: 0 8px 0 0; min-height: 48px; }
+#v-match .q-num { align-self: stretch; min-width: 48px; display: grid; place-items: center; background: var(--sat-panel-2); color: var(--sat-ink); border-radius: 12px 0 0 12px; font-size: 16px; font-weight: 600; }
+#v-match .q-mark { color: var(--sat-ink); font-weight: 500; }
+#v-match .q-mark[aria-pressed="true"] { color: var(--sat-red); }
+#v-match .q-report { color: var(--sat-soft); }
+#v-match .q-report:hover { color: var(--sat-ink); background: var(--sat-panel-2); }
+#v-match .q-abc { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: var(--sat-ink); font-weight: 700; font-size: 16px; display: grid; place-items: center; }
+#v-match .q-abc:hover { background: var(--sat-panel-2); }
+#v-match .q-abc[aria-pressed="true"] { background: var(--sat-primary); border-color: var(--sat-primary); color: var(--sat-primary-ink); }
+#v-match .q-kicker { color: var(--sat-soft); }
+
+/* question text, in the SAT page's serif */
+#v-match .q-passage, #v-match .q-text, #v-match .mchoice .val, #v-match .reveal-card .ex {
+  font-family: var(--sat-serif); color: var(--sat-ink); font-weight: 400;
+}
+#v-match .q-passage, #v-match .q-text { font-size: clamp(15px, 12.2px + .68cqi, 17.5px); line-height: 1.9; }
+#v-match .tb-pane { container-type: inline-size; }
+#v-match mark { background: var(--sat-mark); color: inherit; border-radius: 2px; padding: 1px 0; }
+#v-match .q-figure svg { border-radius: 10px; }
+
+/* answer choices */
+#v-match .choice-grid { gap: 12px; }
+#v-match .mchoice {
+  align-items: flex-start; gap: 16px; min-height: 0; padding: 15px 18px; border: 1px solid var(--sat-line);
+  border-radius: 14px; background: transparent; box-shadow: none;
+}
+#v-match .mchoice:hover:not(:disabled) { border-color: var(--sat-line-2); background: var(--sat-panel); }
+#v-match .mchoice:active:not(:disabled) { transform: scale(.995); }
+#v-match .mchoice .key { width: 32px; height: 32px; border: 1px solid var(--sat-line-2); background: transparent; color: var(--sat-ink); font-size: 15px; font-weight: 700; }
+#v-match .mchoice .val { font-size: 16px; line-height: 1.75; padding-top: 1px; }
+#v-match .mchoice.sel { border-color: var(--sat-accent); background: var(--sat-accent-soft); box-shadow: 0 0 0 1px var(--sat-accent); }
+#v-match .mchoice.sel .key { background: var(--sat-accent); border-color: var(--sat-accent); color: #fff; }
+#v-match .mchoice.correct { border-color: var(--sat-green); background: var(--sat-green-soft); box-shadow: none; }
+#v-match .mchoice.correct .key { background: var(--sat-green); border-color: var(--sat-green); color: var(--sat-on-green); }
+#v-match .mchoice.wrong { border-color: var(--sat-red); background: var(--sat-red-soft); box-shadow: none; }
+#v-match .mchoice.wrong .key { background: var(--sat-red); border-color: var(--sat-red); color: var(--sat-on-red); }
+#v-match .mrow.out .mchoice::after { border-top: 1.5px solid var(--sat-ink); }
+#v-match .xo { border: 1px solid var(--sat-line-2); color: var(--sat-ink); }
+#v-match .xo:hover { background: var(--sat-panel-2); }
+
+/* typed answers */
+#v-match .spr-label { color: var(--sat-ink); }
+#v-match #spr-input { font-family: inherit; border: 1.5px solid var(--sat-line-2); border-radius: 12px; background: var(--sat-panel); color: var(--sat-ink); }
+#v-match #spr-input:focus { border-color: var(--sat-accent); box-shadow: none; }
+#v-match #spr-input.right { border-color: var(--sat-green); background: var(--sat-green-soft); }
+#v-match #spr-input.wrong { border-color: var(--sat-red); background: var(--sat-red-soft); }
+#v-match .spr-preview { color: var(--sat-soft); }
+#v-match .spr-help { color: var(--sat-soft); }
+#v-match .kbd-tip { color: var(--sat-soft); }
+#v-match .kbd-tip kbd { border-color: var(--sat-line-2); color: var(--sat-soft); }
+
+/* the answer, once locked in */
+#v-match .reveal-card { background: var(--sat-panel); border: 1px solid var(--sat-line); border-radius: 14px; }
+#v-match .reveal-card .t.good { color: var(--sat-green); }
+#v-match .reveal-card .t.bad { color: var(--sat-red); }
+#v-match .reveal-card .ex { font-size: 15px; line-height: 1.85; color: var(--sat-ink); }
+#v-match .reveal-card .count-pill { border-color: var(--sat-line); color: var(--sat-soft); }

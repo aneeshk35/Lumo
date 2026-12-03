@@ -818,8 +818,12 @@ function onQuestion(q) {
   $('q-num').textContent = q.index + 1;
   $('q-kicker').textContent = `${q.domain} · ${q.difficulty}`;
   const passage = $('q-passage');
-  if (q.passage) { passage.textContent = q.passage; passage.classList.remove('hidden'); }
-  else passage.classList.add('hidden');
+  passage.classList.remove('rich');
+  if (q.passage) {
+    passage.textContent = q.passage;
+    if (q.rich && q.rich.passage) window.Rich.render(passage, q.rich.passage);
+    passage.classList.remove('hidden');
+  } else passage.classList.add('hidden');
   $('tb-body').classList.toggle('split', !!q.passage);
   // Figures are SVGs drawn by tools/gen_figures.py and served with the question.
   // Reading questions show theirs under the passage; math shows it above the stem.
@@ -828,7 +832,9 @@ function onQuestion(q) {
   fig.classList.toggle('hidden', !q.figure);
   if (q.passage) $('tb-passage-pane').appendChild(fig);
   else $('q-text').before(fig);
+  $('q-text').classList.remove('rich');
   $('q-text').textContent = q.question;
+  if (q.rich && q.rich.question) window.Rich.render($('q-text'), q.rich.question);
   setMarked(game.marked.has(q.index));
 
   const spr = q.type === 'spr';
@@ -851,6 +857,9 @@ function onQuestion(q) {
       </button>
       <button class="xo" data-x="${i}" aria-label="Cross out choice ${LETTERS[i]}">${LETTERS[i]}</button>
     </div>`).join('');
+  if (q.rich && q.rich.choices) {
+    grid.querySelectorAll('.val').forEach((v, i) => { if (q.rich.choices[i]) window.Rich.render(v, q.rich.choices[i]); });
+  }
   grid.querySelectorAll('.mchoice').forEach((b) => {
     b.onclick = () => {
       if (game.answered) return;
@@ -1181,8 +1190,7 @@ function applyHighlight() {
 
   const existing = host.closest('mark');
   if (existing) {                        // click inside a highlight removes it
-    const text = document.createTextNode(existing.textContent);
-    existing.replaceWith(text);
+    existing.replaceWith(...existing.childNodes);   // keep any equation pictures inside it
     sel.removeAllRanges();
     return;
   }
@@ -1401,7 +1409,9 @@ function onReveal(data) {
   if (mine === null) { title.innerHTML = `${icon('planner', 16, 2)} Time's up. No answer`; title.className = 't bad'; }
   else if (correct) { title.textContent = 'Correct'; title.className = 't good'; }
   else { title.textContent = `Not quite. The answer was ${rightLabel}`; title.className = 't bad'; }
+  $('reveal-ex').classList.remove('rich');
   $('reveal-ex').textContent = data.explanation;
+  if (data.explanationRich) window.Rich.render($('reveal-ex'), data.explanationRich);
   // Practice only: spin up a short set built from this question's skill.
   $('reveal-more').classList.toggle('hidden', game.mode !== 'solo' || !q.id);
   const players = data.leaderboard.length;
@@ -1447,7 +1457,7 @@ function onReveal(data) {
       const entry = {
         id: q.id, question: q.question, passage: q.passage || null, choices: q.choices,
         type: spr ? 'spr' : 'mcq', correctAnswer: spr ? data.correctAnswer : null,
-        domain: q.domain, skill: q.skill, difficulty: q.difficulty,
+        domain: q.domain, skill: q.skill, difficulty: q.difficulty, hasRich: !!q.rich, richEx: data.explanationRich || null,
         mine, correctIndex: data.correctIndex, explanation: data.explanation, when: Date.now(),
       };
       if (idx !== -1) profile.mistakes[idx] = entry;
@@ -1730,7 +1740,7 @@ function reviewCard(q, a, i, open) {
           const cls = ci === q.correctIndex ? 'right' : ci === mineIdx ? 'mine' : '';
           const note = ci === q.correctIndex ? (ci === mineIdx ? 'Your answer · correct' : 'Correct answer')
             : ci === mineIdx ? 'Your answer' : '';
-          return `<div class="rv-choice ${cls}"><span class="key">${LETTERS[ci]}</span><span class="val">${esc(c)}</span>${note ? `<span class="rv-pick">${note}</span>` : ''}</div>`;
+          return `<div class="rv-choice ${cls}"><span class="key">${LETTERS[ci]}</span><span class="val" data-rich="choice:${ci}" data-qid="${esc(q.id)}">${esc(c)}</span>${note ? `<span class="rv-pick">${note}</span>` : ''}</div>`;
         }).join('')}
       </div>`;
   const short = q.question.length > 110 ? `${q.question.slice(0, 110)}…` : q.question;
@@ -1743,11 +1753,11 @@ function reviewCard(q, a, i, open) {
     </button>
     <div class="rv-body rv-detail"${open ? '' : ' hidden'}>
       <div class="top"><span class="kicker">${esc(q.domain)} · ${esc(q.difficulty)}</span><span class="tag-subject">${esc(q.skill)}</span></div>
-      ${q.passage ? `<div class="rv-passage">${esc(q.passage)}</div>` : ''}
+      ${q.passage ? `<div class="rv-passage" data-rich="passage" data-qid="${esc(q.id)}">${esc(q.passage)}</div>` : ''}
       ${fig}
-      <div class="qt">${esc(q.question)}</div>
+      <div class="qt" data-rich="question" data-qid="${esc(q.id)}">${esc(q.question)}</div>
       ${body}
-      <div class="why">${esc(q.explanation)}</div>
+      <div class="why" data-rich="explanation" data-qid="${esc(q.id)}">${esc(q.explanation)}</div>
       <div class="acts"><button class="btn-soft" data-rv-similar="${esc(q.id)}">Practice similar</button></div>
     </div>
   </div>`;
@@ -1769,6 +1779,7 @@ function renderReview(prefix, entry, filter) {
   list.innerHTML = shown.length
     ? shown.map((i) => reviewCard(qs[i], entry.answers[i], i, states[i] !== 'ok')).join('')
     : '<div class="empty-note small">You got every question right. Nothing to go over!</div>';
+  window.Rich.hydrate(list, (id) => (qs.find((q) => q.id === id) || {}).rich);
   list.querySelectorAll('.rv-head').forEach((b) => {
     b.onclick = () => {
       const open = b.getAttribute('aria-expanded') !== 'true';
@@ -2230,22 +2241,23 @@ function renderMistakes() {
         <span class="kicker">${esc(m.domain)} · ${esc(m.difficulty)}</span>
         <span class="tag-subject">${esc(m.skill)}</span>
       </div>
-      ${m.passage ? `<div class="why" style="border-left-color:var(--border)">${esc(m.passage.slice(0, 220))}${m.passage.length > 220 ? '…' : ''}</div>` : ''}
-      <div class="qt">${esc(m.question)}</div>
+      ${m.passage ? `<div class="why" style="border-left-color:var(--border)"${m.hasRich ? ` data-rich="passage" data-qid="${esc(m.id)}"` : ''}>${esc(m.passage.slice(0, 220))}${m.passage.length > 220 ? '…' : ''}</div>` : ''}
+      <div class="qt"${m.hasRich ? ` data-rich="question" data-qid="${esc(m.id)}"` : ''}>${esc(m.question)}</div>
       <div class="answers">
         ${m.type === 'spr' ? `
         <span class="ans-chip mine">You: ${m.mine === null || m.mine === undefined || m.mine === '' ? 'no answer' : esc(String(m.mine).replace(/-/g, '−'))}</span>
         <span class="ans-chip right">Correct: ${esc(String(m.correctAnswer).replace(/-/g, '−'))}</span>` : `
-        <span class="ans-chip mine">You: ${m.mine === null || m.mine === undefined ? 'no answer' : `${LETTERS[m.mine]}. ${esc(String(m.choices[m.mine]).slice(0, 40))}`}</span>
-        <span class="ans-chip right">Correct: ${LETTERS[m.correctIndex]}. ${esc(String(m.choices[m.correctIndex]).slice(0, 40))}</span>`}
+        <span class="ans-chip mine">You: ${m.mine === null || m.mine === undefined ? 'no answer' : m.hasRich ? LETTERS[m.mine] : `${LETTERS[m.mine]}. ${esc(String(m.choices[m.mine]).slice(0, 40))}`}</span>
+        <span class="ans-chip right">Correct: ${m.hasRich ? LETTERS[m.correctIndex] : `${LETTERS[m.correctIndex]}. ${esc(String(m.choices[m.correctIndex]).slice(0, 40))}`}</span>`}
       </div>
-      <div class="why">${esc(m.explanation)}</div>
+      <div class="why"${m.hasRich ? ` data-rich="explanation" data-qid="${esc(m.id)}"` : ''}>${esc(m.explanation)}</div>
       <div class="acts">
         <button class="btn-soft" data-retry-id="${esc(m.id)}">Retry this one</button>
         <button class="btn-soft" data-similar-id="${esc(m.id)}">Practice similar</button>
         <button class="btn-soft" data-reviewed-id="${esc(m.id)}" title="Take it off this list and put it back in the regular question rotation">Mark reviewed</button>
       </div>
     </div>`).join('');
+  showRichMistakes(el, list);
 
   document.querySelectorAll('[data-similar-id]').forEach((b) => {
     b.onclick = () => startPractice({ similar: b.dataset.similarId, count: 5 }, 'More like this');
@@ -2259,6 +2271,21 @@ function renderMistakes() {
       toast('Marked reviewed. It\u2019s back in the question rotation.');
     };
   });
+}
+
+// Saved mistakes keep only the plain text. The pictured version of each is fetched by id.
+const richCache = {};
+function showRichMistakes(host, list) {
+  const need = list.filter((m) => m.hasRich).map((m) => m.id);
+  if (!need.length) return;
+  const missing = need.filter((id) => !(id in richCache));
+  const byId = Object.fromEntries(list.map((m) => [m.id, m]));
+  const done = () => window.Rich.hydrate(host, (id) => ({ ...richCache[id], explanation: (byId[id] || {}).richEx }));
+  if (!missing.length) { done(); return; }
+  api('rich', { ids: missing.slice(0, 30) }).then((res) => {
+    missing.forEach((id) => { richCache[id] = (res && res.rich && res.rich[id]) || null; });
+    done();
+  }).catch(() => {});
 }
 
 // Reviewed mistakes leave the list and go back into the regular rotation:

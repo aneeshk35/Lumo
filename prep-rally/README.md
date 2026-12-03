@@ -2,7 +2,7 @@
 
 Multiplayer SAT practice, played like a game. The UI implements the "Lumo SAT Prep" Claude Design project: navy sidebar shell, purple/white system, Inter, and the Lumo blob mascot.
 
-**More than 2,000 Digital-SAT-style questions** across the 8 official College Board domains, tagged by skill and difficulty. The math is original; the Reading & Writing set is 100 AI-written questions plus about 290 College Board practice questions (see the root README).
+**About 660 Digital SAT questions** across the 8 official College Board domains, tagged by skill and difficulty: 100 written by Claude and the rest College Board practice questions (see the root README).
 
 ## Run it
 
@@ -44,8 +44,8 @@ Scoring is server-authoritative: base points by difficulty (500/750/1000), scale
 | `server.py` | Whole backend: HTTP + Server-Sent Events, party/duel state, matchmaking queue, scoring, high-score persistence. Python stdlib only |
 | `public/` | Frontend: single-page vanilla JS app, self-hosted Inter, CSS-only mascot |
 | `public/vocab.json` | Vocab flashcard deck |
-| `data/questions.json` | Hand-written math questions, tagged by section, domain, skill, and difficulty |
-| `data/english.json` | Every Reading & Writing question. IDs start with `ai-` (written by Claude), `cb1-` or `cb2-` (College Board practice questions). `tools/gen_grammar.py` and `tools/gen_reading.py` still write the old `grammar.json` and `reading.json`, which the server no longer loads |
+| `data/questions.json` | Extra hand-written questions in the format below (currently empty) |
+| `data/english.json`, `data/math.json` | The Reading & Writing and the math questions. IDs start with `ai-` (written by Claude), `cb1-` or `cb2-` (College Board practice questions). A question with equations, graphs, tables, or underlined words also has a `rich` field, drawn by `public/rich.js` from pictures in `public/qimg/`. The generators in `tools/` (`gen_grammar.py`, `gen_reading.py`, `gen_math.py`, `gen_figures.py`) write the old files and are no longer used |
 | `docs/PRD.md` | Product requirements document |
 | `docs/MARKET_RESEARCH.md` | Market research and competitive analysis |
 
@@ -74,7 +74,7 @@ Restart the server to pick them up. Validate a batch with:
 python3 -c "import json;qs=json.load(open('data/questions.json'));assert all(len(q['choices'])==4 and 0<=q['answer']<=3 for q in qs);print(len(qs),'questions OK')"
 ```
 
-⚠️ Write **original** questions. Real SAT questions (Bluebook, the College Board question bank, OnePrep) are copyrighted. The `cb1-` and `cb2-` questions in `data/english.json` are College Board's and are kept as plain text only. Also make sure exactly one choice is defensible; two workable options is the most common authoring bug.
+⚠️ Write **original** questions. Real SAT questions (Bluebook, the College Board question bank, OnePrep) are copyrighted. The `cb1-` and `cb2-` questions are College Board's. Also make sure exactly one choice is defensible; two workable options is the most common authoring bug.
 
 ## Deploying
 

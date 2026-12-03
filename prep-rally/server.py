@@ -97,6 +97,13 @@ def find_question(qid):
     return QUESTIONS_BY_ID.get(qid) or VARIANTS.get(qid)
 
 
+def rich_for_play(q):
+    """The pictured parts of a question that a player may see before answering. Never the
+    explanation: it stays on the server until the answer is locked in."""
+    rich = q.get("rich")
+    return {k: v for k, v in rich.items() if k != "explanation"} if rich else None
+
+
 def similar_questions(qid, count):
     """New questions like `qid`: generated copies for math, then other
     questions on the same skill, then the same domain and difficulty."""
@@ -594,6 +601,7 @@ class Party:
             "difficulty": q["difficulty"],
             "passage": q.get("passage"),
             "figure": q.get("figure"),
+            "rich": rich_for_play(q),
             "type": q.get("type", "mcq"),
             "question": q["question"], "choices": q.get("choices") or [],
             "basePoints": BASE_POINTS[q["difficulty"]],
@@ -836,6 +844,7 @@ class Party:
                 "correctAnswer": q["answers"][0] if spr else None,
                 "correctCount": sum(1 for a in self.current_answers.values() if a["correct"]),
                 "explanation": q["explanation"],
+                "explanationRich": (q.get("rich") or {}).get("explanation"),
                 "counts": counts,
                 "perPlayer": per_player,
                 "leaderboard": self.leaderboard(),
@@ -887,6 +896,7 @@ class Party:
                 "id": q["id"], "section": q["section"], "domain": q["domain"], "skill": q["skill"],
                 "difficulty": q["difficulty"], "type": q.get("type", "mcq"),
                 "question": q["question"], "passage": q.get("passage"), "figure": q.get("figure"),
+                "rich": q.get("rich"),
                 "choices": q.get("choices") or [],
                 "correctIndex": None if spr else q["answer"],
                 "correctAnswer": q["answers"][0] if spr else None,
@@ -1293,6 +1303,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.api_stats()
             if route == "/api/bank":
                 return self.api_bank()
+            if route == "/api/rich":
+                return self.api_rich(body)
             if route == "/api/search":
                 return self.api_search(body)
             if route == "/api/config":
@@ -1430,6 +1442,17 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json({"ok": True})
 
     # ---------- bank ----------
+    def api_rich(self, body):
+        """The pictured parts of questions by id, never the explanation (that would give away the
+        answer to a question in play). Saved mistakes keep their own explanation."""
+        ids = body.get("ids") if isinstance(body.get("ids"), list) else []
+        found = {}
+        for qid in [str(i) for i in ids][:30]:
+            q = QUESTIONS_BY_ID.get(qid)
+            if q and q.get("rich"):
+                found[qid] = rich_for_play(q)
+        return self.send_json({"rich": found})
+
     def api_bank(self):
         """Summary of the question bank for the Question Bank screen."""
         domains = {}
