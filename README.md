@@ -2,8 +2,8 @@
 
 **SAT practice you play with friends.** Lumo turns Digital SAT prep into a
 multiplayer game: ranked 1v1 duels, party rooms for up to 20 players, and solo
-drills against the clock, all built on a bank of more than 3,000 original
-SAT-style questions.
+drills against the clock, all built on a bank of more than 2,000 SAT-style
+questions.
 
 **Try it:** [lumosat.vercel.app](https://lumosat.vercel.app)
 
@@ -41,13 +41,20 @@ Digital SAT format, played live against people you know.
 
 ## The question bank
 
-All questions are original. None are copied from the College Board, Bluebook,
-or other prep sites. They cover all 8 official Digital SAT domains:
+The math questions are original and were written for Lumo. The Reading & Writing
+questions are two kinds:
+
+- 100 written by Claude (AI) for Lumo, on grammar and transitions.
+- About 290 from College Board's own Digital SAT practice questions, which belong
+  to the College Board. They are shown as plain text, so any question that needs a
+  graph, a table, or underlined words is left out.
+
+Together they cover all 8 official Digital SAT domains:
 
 | Section | Domains | Questions |
 |---|---|---|
 | Math | Algebra · Advanced Math · Problem-Solving & Data Analysis · Geometry & Trigonometry | ~1,700 |
-| Reading & Writing | Information & Ideas · Craft & Structure · Expression of Ideas · Standard English Conventions | ~1,300 |
+| Reading & Writing | Information & Ideas · Craft & Structure · Expression of Ideas · Standard English Conventions | ~390 |
 
 Each question is tagged by section, domain, skill, and difficulty, and comes
 with an explanation.

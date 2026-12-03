@@ -1861,7 +1861,7 @@ function renderHome() {
 
   api('bank').then((res) => {
     if (res && res.total) {
-      $('home-bank-line').textContent = `${res.total.toLocaleString()} original questions across all 8 SAT domains.`;
+      $('home-bank-line').textContent = `${res.total.toLocaleString()} questions across all 8 SAT domains.`;
     }
   }).catch(() => {});
 

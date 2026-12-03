@@ -58,20 +58,16 @@ ALLOWED_ORIGINS = ["https://lumosat.vercel.app"] + [
 
 with open(os.path.join(DATA_DIR, "questions.json"), encoding="utf-8") as f:
     QUESTIONS = json.load(f)
-# Generated grammar and transition drills (tools/gen_grammar.py builds this file).
-GRAMMAR_FILE = os.path.join(DATA_DIR, "grammar.json")
-if os.path.exists(GRAMMAR_FILE):
-    with open(GRAMMAR_FILE, encoding="utf-8") as f:
-        QUESTIONS += json.load(f)
 # Generated math drills, about a quarter of them typed-answer (tools/gen_math.py).
 MATH_FILE = os.path.join(DATA_DIR, "math.json")
 if os.path.exists(MATH_FILE):
     with open(MATH_FILE, encoding="utf-8") as f:
         QUESTIONS += json.load(f)
-# Hand-written reading passages (tools/gen_reading.py builds this file).
-READING_FILE = os.path.join(DATA_DIR, "reading.json")
-if os.path.exists(READING_FILE):
-    with open(READING_FILE, encoding="utf-8") as f:
+# Reading and Writing: AI-written grammar and transition questions plus College Board practice
+# questions, as plain text (see the README). This file holds every English question.
+ENGLISH_FILE = os.path.join(DATA_DIR, "english.json")
+if os.path.exists(ENGLISH_FILE):
+    with open(ENGLISH_FILE, encoding="utf-8") as f:
         QUESTIONS += json.load(f)
 # Figures (tools/gen_figures.py): SVGs for existing questions plus questions
 # that are answered from a graph, diagram, chart, or table.
