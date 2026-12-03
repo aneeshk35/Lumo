@@ -17,6 +17,7 @@ For each screen, at a desktop and a phone viewport, it reports:
 Exits non-zero when anything is found.
 """
 
+import json
 import os
 import sys
 from collections import defaultdict
@@ -24,6 +25,16 @@ from collections import defaultdict
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get("LUMO_URL", "http://localhost:3000")
+
+
+def typed_question():
+    """A typed-answer (grid-in) question from the bank, so the audit never depends on one fixed id."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "math.json")
+    with open(path, encoding="utf-8") as f:
+        return next(q for q in json.load(f) if q.get("type") == "spr")
+
+
+TYPED = typed_question()
 VIEWPORTS = {"desktop": (1280, 900), "phone": (375, 812)}
 SCHEMES = ("light", "dark")
 
@@ -443,9 +454,9 @@ def plan(page):
         ("results", lambda: finish(page)),
         ("results, full review", lambda: (page.click('#result-rv-filter [data-f="all"]'),
                                           page.wait_for_timeout(200))),
-        ("typed-answer question", lambda: (page.evaluate("startPractice({ ids: ['mth-0056'], count: 1 }, 'Audit')"),
+        ("typed-answer question", lambda: (page.evaluate("(id) => startPractice({ ids: [id], count: 1 }, 'Audit')", TYPED["id"]),
                                            page.wait_for_selector("#v-match.active"), page.wait_for_timeout(500),
-                                           page.fill("#spr-input", "5/6"), page.wait_for_timeout(200))),
+                                           page.fill("#spr-input", TYPED["answers"][0]), page.wait_for_timeout(200))),
         ("saved & mistakes, filled", lambda: nav(page, "Saved & Mistakes")),
         ("analytics, filled", lambda: nav(page, "Analytics")),
         ("game history, filled", lambda: nav(page, "Game History")),

@@ -124,7 +124,12 @@ def check_bank():
                     forms.add(f"{val.numerator * 2}/2" if abs(val.numerator) < 999 else key)
             ok = all(server.grade_response(q, f) for f in forms if len(f.strip()) <= 8)
             spr_forms += len(forms)
-            wrong = str(val + 1) if val is not None else "0"
+            # some questions accept a whole range (25 to 34), so find a number that is not on file
+            on_file = {server.parse_number(a) for a in q["answers"]}
+            miss = val + 1 if val is not None else 0
+            while miss in on_file:
+                miss += 1
+            wrong = str(miss)
             if not ok or val is None or server.grade_response(q, wrong.replace("/1", "")):
                 bad_spr.append(q["id"])
         else:

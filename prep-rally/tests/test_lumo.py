@@ -17,6 +17,7 @@ Multiplayer tests use separate browser contexts so the two players don't share
 localStorage (same-origin tabs otherwise share one profile).
 """
 
+import json
 import os
 import re
 import sys
@@ -26,6 +27,42 @@ from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get("LUMO_URL", "http://localhost:3000")
 results = []
+
+# Tests pick questions by what they are (typed answer, fraction answer, skill with enough
+# company) and not by fixed ids, so they keep working when the question bank changes.
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
+
+
+def load_bank():
+    out = []
+    for name in ("english.json", "math.json", "questions.json"):
+        with open(os.path.join(DATA_DIR, name), encoding="utf-8") as f:
+            out += json.load(f)
+    return out
+
+
+BANK = load_bank()
+TYPED = [q for q in BANK if q.get("type") == "spr"]
+# an answer that is a fraction and also has decimal forms on file, like 9/7 and 1.286
+FRACTION_Q = next(q for q in TYPED if any("/" in a for a in q["answers"]) and any("." in a for a in q["answers"]))
+# a negative whole-number answer, to check that the minus sign shows up
+NEGATIVE_Q = next(q for q in TYPED if len(q["answers"]) == 1 and re.fullmatch(r"-\d+", q["answers"][0]))
+# a plain whole-number answer that is not 5 (one test answers 5 on purpose, to be wrong)
+INVITE_Q = next(q for q in TYPED if re.fullmatch(r"\d+", q["answers"][0]) and q["answers"][0] != "5")
+# a multiple-choice math question whose skill has at least five others, for "More like this"
+SIMILAR_Q = next(q for q in BANK if q["section"] == "math" and q.get("type") != "spr"
+                 and sum(1 for x in BANK if x["skill"] == q["skill"]) >= 6)
+
+
+def has_picture(blocks):
+    """True if question blocks (the `rich` form) contain an equation, graph, or table picture."""
+    for b in blocks or []:
+        if b["t"] in ("fig", "table"):
+            return True
+        segs = [s for item in b["c"] for s in item] if b["t"] in ("list", "quote") else b["c"]
+        if any(not isinstance(s, str) for s in segs):
+            return True
+    return False
 
 
 def check(name, condition, detail=""):
@@ -554,7 +591,9 @@ def test_practice_and_grid_in(browser):
         page.wait_for_selector("#v-match.active", timeout=8000)
         page.wait_for_timeout(400)
 
-    practice("mth-0056")   # slope of a perpendicular line: 5/6
+    fraction = next(a for a in FRACTION_Q["answers"] if "/" in a)           # e.g. 9/7
+    decimal = [a for a in FRACTION_Q["answers"] if "." in a][-1]            # e.g. 1.286, a rounded form on file
+    practice(FRACTION_Q["id"])
     check("practice shows no countdown", page.locator("#match-timer.hidden").count() == 1
           and page.locator("#tb-untimed:not(.hidden)").count() == 1)
     check("typed-answer box replaces the choices", page.locator("#spr:not(.hidden)").count() == 1
@@ -566,9 +605,9 @@ def test_practice_and_grid_in(browser):
     check("the test screen has its own light/dark switch", bg() != before, f"{before} -> {bg()}")
     page.click("#btn-test-theme")
     page.wait_for_timeout(200)
-    page.fill("#spr-input", "5/6x")
-    check("letters are stripped from typed answers", page.input_value("#spr-input") == "5/6", page.input_value("#spr-input"))
-    page.fill("#spr-input", ".833")
+    page.fill("#spr-input", f"{fraction}x")
+    check("letters are stripped from typed answers", page.input_value("#spr-input") == fraction, page.input_value("#spr-input"))
+    page.fill("#spr-input", decimal)
     page.click("#btn-lock")
     page.wait_for_selector("#reveal-card:not(.hidden)", timeout=8000)
     check("a rounded decimal equal to the fraction is correct", "Correct" in page.inner_text("#reveal-title"), page.inner_text("#reveal-title"))
@@ -577,25 +616,98 @@ def test_practice_and_grid_in(browser):
           page.locator("#tb-score.hidden").count() == 1 and page.locator("#locked-note.hidden").count() == 1)
 
     page.wait_for_timeout(1200)
-    practice("mth-0006")   # answer is -9
-    page.fill("#spr-input", "9")
+    negative = NEGATIVE_Q["answers"][0]                                      # e.g. -9
+    practice(NEGATIVE_Q["id"])
+    page.fill("#spr-input", negative.lstrip("-"))
     page.click("#btn-lock")
     page.wait_for_selector("#reveal-card:not(.hidden)", timeout=8000)
-    check("a wrong typed answer shows the right one", "−9" in page.inner_text("#reveal-title"), page.inner_text("#reveal-title"))
+    check("a wrong typed answer shows the right one", negative.replace("-", "−") in page.inner_text("#reveal-title"),
+          page.inner_text("#reveal-title"))
     page.wait_for_timeout(1500)
     check("practice never changes Elo", page.evaluate("JSON.stringify(profile.elos)") == elo_before)
 
-    # "More like this" builds a fresh set on the same skill
-    practice("geo-033")
+    # "More like this" deals a set on the same skill
+    practice(SIMILAR_Q["id"])
     answer_current(page, 0)
     page.wait_for_selector("#reveal-card:not(.hidden)", timeout=8000)
     check("practice offers More like this", page.locator("#reveal-more:not(.hidden)").count() == 1)
     page.click("#btn-similar")
     page.wait_for_timeout(1800)
     same = page.evaluate("game.currentQ && game.currentQ.skill")
-    check("More like this starts a same-skill set", same == "Similar triangles" and "of 5" in page.inner_text("#match-progress"),
+    check("More like this starts a same-skill set", same == SIMILAR_Q["skill"] and "of 5" in page.inner_text("#match-progress"),
           f"{same} / {page.inner_text('#match-progress')}")
-    check("math copies are newly generated", page.evaluate("game.currentQ.id").startswith("var-"), page.evaluate("game.currentQ.id"))
+    check("More like this deals other questions, not the same one again", page.evaluate("game.currentQ.id") != SIMILAR_Q["id"],
+          page.evaluate("game.currentQ.id"))
+    ctx.close()
+
+
+def pictured(pred):
+    """First question in the bank with a `rich` version that passes pred."""
+    return next(q for q in BANK if q.get("rich") and pred(q))
+
+
+def broken_pictures(page):
+    return page.evaluate("[...document.querySelectorAll('#v-match img')].filter((i) => i.complete && !i.naturalWidth).length")
+
+
+def test_pictures(browser):
+    print("\n9d. Questions with equations, graphs, tables and underlines")
+    ctx, page = new_player(browser, "Pictures")
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("dialog", lambda d: d.accept())
+
+    def practice(qid):
+        page.evaluate("(id) => startPractice({ ids: [id], count: 1 }, 'Test')", qid)
+        page.wait_for_selector("#v-match.active", timeout=8000)
+        wait_js(page, "[...document.querySelectorAll('#v-match img')].every((i) => i.complete)", 10000)
+
+    # a math question whose choices are equations
+    math = pictured(lambda q: q["section"] == "math" and q.get("type") != "spr"
+                    and all(has_picture(c) for c in q["rich"]["choices"]))
+    practice(math["id"])
+    check("equations in the question are pictures", page.locator("#q-text img.eq, #q-text img.figimg").count() >= 1)
+    check("every choice is drawn as a picture", page.locator("#choice-grid .mchoice .val.rich img").count() >= 4)
+    check("no picture is broken", broken_pictures(page) == 0, str(broken_pictures(page)))
+    check("the question sent before answering has no explanation",
+          page.evaluate("game.currentQ.rich && game.currentQ.rich.explanation === undefined"))
+    check("the question screen uses the SAT page's fonts",
+          page.evaluate("getComputedStyle(document.getElementById('q-text')).fontFamily").startswith('"Noto Serif"')
+          and page.evaluate("document.fonts.check('16px \"Noto Serif\"') && document.fonts.check('700 16px \"DM Sans\"')"))
+    answer_current(page, (math["answer"] + 1) % 4)          # a wrong answer, so it lands in Saved & Mistakes
+    page.wait_for_selector("#reveal-card:not(.hidden)", timeout=8000)
+    wait_js(page, "[...document.querySelectorAll('#reveal-ex img')].every((i) => i.complete)", 10000)
+    check("the explanation shows its equations as pictures", page.locator("#reveal-ex.rich img").count() >= 1)
+    check("no picture is broken after the reveal", broken_pictures(page) == 0, str(broken_pictures(page)))
+    saved = page.evaluate("(id) => profile.mistakes.find((m) => m.id === id)", math["id"])
+    check("a missed pictured question is saved to Mistakes with its picture data",
+          bool(saved) and saved.get("hasRich") is True and bool(saved.get("richEx")), str(saved)[:120])
+
+    nav(page, "Saved & Mistakes")
+    wait_js(page, "document.querySelectorAll('#mistake-list .mistake .rich').length >= 1", 8000)
+    wait_js(page, "[...document.querySelectorAll('#mistake-list img')].every((i) => i.complete)", 10000)
+    check("Saved Mistakes draws the equations", page.locator("#mistake-list .mistake img").count() >= 1)
+    check("no picture is broken in Saved Mistakes",
+          page.evaluate("[...document.querySelectorAll('#mistake-list img')].filter((i) => i.complete && !i.naturalWidth).length") == 0)
+
+    # a Reading question built around a graph, and one that points to underlined words
+    graph = pictured(lambda q: q["section"] == "rw" and any(b["t"] == "fig" for b in q["rich"].get("passage") or []))
+    practice(graph["id"])
+    check("a graph is drawn beside its passage", page.locator("#q-passage img.figimg").count() == 1)
+    underlined = pictured(lambda q: q["section"] == "rw" and "underlined" in q["question"].lower())
+    practice(underlined["id"])
+    check("underlined words are underlined", page.locator("#q-passage u").count() >= 1)
+    table = pictured(lambda q: q["section"] == "rw" and any(b["t"] == "table" for b in q["rich"].get("passage") or []))
+    practice(table["id"])
+    check("a data table is drawn as a table", page.locator("#q-passage table.rtab tr").count() >= 2)
+
+    # the server never gives away an explanation before the question is answered
+    leaked = page.evaluate("""async () => {
+        const res = await api('rich', {ids: [%s]});
+        return Object.values(res.rich || {}).some((r) => 'explanation' in r);
+    }""" % json.dumps(math["id"]))
+    check("/api/rich never sends an explanation", leaked is False, str(leaked))
+    check("no page errors with pictured questions", not errors, str(errors))
     ctx.close()
 
 
@@ -1380,11 +1492,11 @@ def test_invite_join(browser):
     print("\n21. Joining by invite: grading, score, and labels")
     a_ctx, a = new_player(browser, "Hosty")
     b_ctx, b = new_player(browser, "Guesto")
-    code = a.evaluate("""async () => {
-        const res = await api('create', {name: profile.name, settings: {ids: ['mth-0853'], count: 1}});
+    code = a.evaluate("""async (qid) => {
+        const res = await api('create', {name: profile.name, settings: {ids: [qid], count: 1}});
         ME.code = res.code; ME.playerId = res.playerId; game.myName = res.yourName;
         game.mode = 'party'; game.isHost = true; game.phase = 'lobby';
-        await connectEvents(); renderLobby(res.state); switchView('v-lobby'); return res.code; }""")
+        await connectEvents(); renderLobby(res.state); switchView('v-lobby'); return res.code; }""", INVITE_Q["id"])
     # Leftovers from an earlier solo game are exactly what broke this before.
     b.evaluate("(c) => { game.myName = ''; game.mode = 'solo'; pendingInvite = {partyCode: c, fromName: 'Hosty'};"
                " $('invite-accept').click(); }", code)
@@ -1394,7 +1506,7 @@ def test_invite_join(browser):
     b.wait_for_selector("#spr:not(.hidden)", timeout=8000)
     check("an invited player's game isn't labelled solo", "SOLO" not in b.inner_text("#match-mode").upper(),
           b.inner_text("#match-mode"))
-    b.fill("#spr-input", "22")
+    b.fill("#spr-input", INVITE_Q["answers"][0])
     b.click("#btn-lock")
     answer_current(a, "5")
     b.wait_for_selector("#reveal-card:not(.hidden)", timeout=10000)
@@ -1532,7 +1644,7 @@ def main():
         browser = p.chromium.launch()
         for fn in (test_first_run, test_navigation, test_question_bank,
                    test_solo_and_mistakes, test_planner_and_vocab, test_search,
-                   test_tools, test_party, test_duel, test_duel_difficulty, test_practice_and_grid_in, test_responsive,
+                   test_tools, test_party, test_duel, test_duel_difficulty, test_practice_and_grid_in, test_pictures, test_responsive,
                    test_masterclass, test_coach, test_tutor, test_classes,
                    test_friends, test_invite_join, test_mark_reviewed, test_shortcuts_and_report, test_resync, test_2v2, test_bot_duel, test_accounts, test_security, test_theme,
                    test_update_notice, test_test_date_and_reference):
